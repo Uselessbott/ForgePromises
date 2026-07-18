@@ -14,7 +14,7 @@ Notifications.setNotificationHandler({
 
 export async function setupNotificationChannel(): Promise<void> {
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('forgehabits_default', {
+    await Notifications.setNotificationChannelAsync('forgepromises_default', {
       name: 'Habit Reminders',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
@@ -22,7 +22,7 @@ export async function setupNotificationChannel(): Promise<void> {
       enableLights: true,
       lightColor: '#FF6B00',
     });
-    await Notifications.setNotificationChannelAsync('forgehabits_monk', {
+    await Notifications.setNotificationChannelAsync('forgepromises_monk', {
       name: 'Monk Mode',
       importance: Notifications.AndroidImportance.HIGH,
       sound: 'default',
@@ -59,7 +59,7 @@ export async function scheduleHabitReminder(habit: Habit): Promise<void> {
           type: Notifications.SchedulableTriggerInputTypes.DAILY,
           hour,
           minute,
-          channelId: 'forgehabits_default',
+          channelId: 'forgepromises_default',
         },
       });
     } catch (error) {
@@ -122,7 +122,7 @@ export async function scheduleMidnightReset(): Promise<void> {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour: 0,
         minute: 0,
-        channelId: 'forgehabits_default',
+        channelId: 'forgepromises_default',
       },
     });
   } catch (error) {
@@ -145,7 +145,7 @@ export async function rescheduleAllHabitReminders(habits: Habit[]): Promise<void
 export async function testNotification(): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: 'ForgeHabits Test',
+      title: 'ForgePromises Test',
       body: 'Notifications are working!',
       sound: 'default',
     },
@@ -192,7 +192,7 @@ export async function scheduleRandomHabitReminders(habit: Habit): Promise<void> 
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: times[i],
-          channelId: 'forgehabits_default',
+          channelId: 'forgepromises_default',
         },
       });
     } catch (error) {

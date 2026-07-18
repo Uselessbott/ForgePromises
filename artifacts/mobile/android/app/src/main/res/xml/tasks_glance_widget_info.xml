@@ -5,6 +5,6 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/glance_tasks_description"
-    android:previewImage="@drawable/forgehabitstasks_preview"
+    android:previewImage="@drawable/forgepromisestasks_preview"
     android:initialLayout="@layout/glance_loading_layout">
 </appwidget-provider>

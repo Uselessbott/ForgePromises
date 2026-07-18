@@ -5,6 +5,6 @@
     android:resizeMode="none"
     android:widgetCategory="home_screen"
     android:description="@string/glance_heatmap_description"
-    android:previewImage="@drawable/forgehabitsheatmap_preview"
+    android:previewImage="@drawable/forgepromisesheatmap_preview"
     android:initialLayout="@layout/glance_loading_layout">
 </appwidget-provider>

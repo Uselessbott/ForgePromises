@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "ForgeHabits",
-    "slug": "ForgeHabits",
+    "name": "ForgePromises",
+    "slug": "ForgePromises",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -15,10 +15,10 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.forgehabits.app"
+      "bundleIdentifier": "com.forgepromises.app"
     },
     "android": {
-      "package": "com.forgehabits.app",
+      "package": "com.forgepromises.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#080808"
@@ -42,7 +42,7 @@
         {
           "icon": "./assets/images/icon.png",
           "color": "#080808",
-          "defaultChannel": "forgehabits_default"
+          "defaultChannel": "forgepromises_default"
         }
       ]
     ],

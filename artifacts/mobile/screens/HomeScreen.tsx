@@ -72,7 +72,7 @@ export function HomeScreen() {
     <View style={{ flex: 1, padding: 16, backgroundColor: '#0d0d1a' }}>
       <View style={{ marginBottom: 16 }}>
         <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#ffffff' }}>
-          🔥 ForgeHabits
+          🔥 ForgePromises
         </Text>
         <Text style={{ fontSize: 14, color: '#666688', marginTop: 4 }}>
           {score.completed}/{score.total} completed today

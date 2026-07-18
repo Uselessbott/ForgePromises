@@ -128,11 +128,11 @@ function buildHeatmapHistory(habits: any[], logs: any[], today: string, weeks: n
   return history;
 }
 
-const ALL_WIDGET_NAMES = ['ForgeHabitsProgress', 'ForgeHabitsTasks', 'ForgeHabitsCombined', 'ForgeHabitsHeatmap'];
+const ALL_WIDGET_NAMES = ['ForgePromisesProgress', 'ForgePromisesTasks', 'ForgePromisesCombined', 'ForgePromisesHeatmap'];
 
 function widgetTypeFor(widgetName: string): 'progress' | 'tasks' | 'combined' | 'heatmap' {
-  if (widgetName === 'ForgeHabitsProgress') return 'progress';
-  if (widgetName === 'ForgeHabitsTasks') return 'tasks';
-  if (widgetName === 'ForgeHabitsHeatmap') return 'heatmap';
+  if (widgetName === 'ForgePromisesProgress') return 'progress';
+  if (widgetName === 'ForgePromisesTasks') return 'tasks';
+  if (widgetName === 'ForgePromisesHeatmap') return 'heatmap';
   return 'combined';
 }

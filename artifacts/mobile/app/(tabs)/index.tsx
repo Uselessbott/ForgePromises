@@ -128,7 +128,7 @@ export default function TodayScreen() {
           <View>
             <View style={styles.headerLeft}>
               <Text style={styles.flame}>🔥</Text>
-              <Text style={[styles.appName, { color: colors.foreground }]}>ForgeHabits</Text>
+              <Text style={[styles.appName, { color: colors.foreground }]}>ForgePromises</Text>
             </View>
             <Text style={[styles.dateLabel, { color: colors.mutedForeground }]}>{dateLabel}</Text>
           </View>

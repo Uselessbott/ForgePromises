@@ -274,7 +274,7 @@ export default function ProfileScreen() {
         <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>ABOUT</Text>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.aboutText, { color: colors.mutedForeground }]}>
-            ForgeHabits is a local-first discipline app. No accounts, no cloud, no tracking. Everything lives on your device.
+            ForgePromises is a local-first discipline app. No accounts, no cloud, no tracking. Everything lives on your device.
           </Text>
           <Text style={[styles.versionText, { color: colors.mutedForeground + '88' }]}>Version 1.0.0</Text>
         </View>
