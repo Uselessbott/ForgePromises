@@ -17,14 +17,14 @@ export default function HabitFormScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { habitId } = useLocalSearchParams<{ habitId?: string }>();
-  const { habits, categories, createHabit, updateHabit } = useHabits();
+  const { habits, createHabit, updateHabit } = useHabits();
 
   const existing = habitId ? habits.find(h => h.id === habitId) : undefined;
 
   const [name, setName] = useState(existing?.name ?? '');
   const [emoji, setEmoji] = useState(existing?.emoji ?? '✨');
   const [description, setDescription] = useState(existing?.description ?? '');
-  const [categoryId, setCategoryId] = useState(existing?.categoryId ?? (categories[0]?.id ?? ''));
+  const [priority, setPriority] = useState<'promise' | 'important' | 'optional'>(existing?.priority ?? 'optional');
   const [frequency, setFrequency] = useState<HabitFrequency>(existing?.frequency ?? 'daily');
   const [weekdays, setWeekdays] = useState<number[]>(existing?.weekdays ?? [1, 2, 3, 4, 5]);
   const [weeklyTarget, setWeeklyTarget] = useState(existing?.weeklyTarget ?? 3);
@@ -46,7 +46,7 @@ export default function HabitFormScreen() {
       name: name.trim(),
       emoji: emoji || '✨',
       description: description.trim(),
-      categoryId,
+      priority,
       frequency,
       weekdays,
       weeklyTarget,
@@ -94,7 +94,6 @@ export default function HabitFormScreen() {
     setSubtasks(prev => prev.filter(st => st.id !== id));
   }
 
-  const sortedCats = [...categories].sort((a, b) => a.order - b.order);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -163,25 +162,25 @@ export default function HabitFormScreen() {
           />
         </View>
 
-        {/* Category */}
+        {/* Priority */}
         <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>Category</Text>
+          <Text style={[styles.label, { color: colors.mutedForeground }]}>Priority</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-            {sortedCats.map(cat => (
+            {(['promise', 'important', 'optional'] as const).map(p => (
               <TouchableOpacity
-                key={cat.id}
-                onPress={() => setCategoryId(cat.id)}
+                key={p}
+                onPress={() => setPriority(p)}
                 style={[
                   styles.catChip,
                   {
-                    backgroundColor: categoryId === cat.id ? colors.primary : colors.card,
-                    borderColor: categoryId === cat.id ? colors.primary : colors.border,
+                    backgroundColor: priority === p ? colors.primary : colors.card,
+                    borderColor: priority === p ? colors.primary : colors.border,
                   },
                 ]}
                 activeOpacity={0.7}
               >
-                <Text style={[styles.catChipText, { color: categoryId === cat.id ? '#fff' : colors.foreground }]}>
-                  {cat.emoji} {cat.name}
+                <Text style={[styles.catChipText, { color: priority === p ? '#fff' : colors.foreground }]}>
+                  {p === 'promise' ? '❤️ Promise' : p === 'important' ? '⭐ Important' : '🌱 Optional'}
                 </Text>
               </TouchableOpacity>
             ))}
