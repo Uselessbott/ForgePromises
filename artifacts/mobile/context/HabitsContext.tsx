@@ -36,6 +36,12 @@ const KEYS = {
   DAILY_PROMISE: '@fg:daily_promise',
   PROMISE_PROGRESS: '@fg:promise_progress',
 };
+const PROMISE_UNLOCKS = [
+  { streak: 0, limit: 3 },
+  { streak: 10, limit: 5 },
+  { streak: 30, limit: 10 },
+  { streak: 90, limit: Infinity },
+];
 
 const DEFAULT_SETTINGS: AppSettings = {
   userName: '',
@@ -121,13 +127,6 @@ interface HabitsContextType {
   };
   getPromiseTierName: () => string;
 }
-
-const PROMISE_UNLOCKS = [
-  { streak: 0, limit: 3 },
-  { streak: 10, limit: 5 },
-  { streak: 30, limit: 10 },
-  { streak: 90, limit: Infinity }, // Runtime only; do not serialize directly.
-];
 
 const HabitsContext = createContext<HabitsContextType | null>(null);
 
@@ -316,6 +315,12 @@ useEffect(() => {
       } catch {}
     };
 
+const PROMISE_UNLOCKS = [
+  { streak: 0, limit: 3 },
+  { streak: 10, limit: 5 },
+  { streak: 30, limit: 10 },
+  { streak: 90, limit: Infinity },  // Infinity is for runtime only; never serialize directly
+];
 
     reconcile();
 
