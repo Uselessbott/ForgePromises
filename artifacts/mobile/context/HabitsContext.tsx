@@ -111,21 +111,20 @@ interface HabitsContextType {
   getPromiseHistory: () => Array<{ date: string; habitId: string; habitName: string; emoji: string }>;
   getDailyPromise: () => Habit | undefined;
   hasCompletedAllPromisesOn: (date: string) => boolean;
-  getSuccessfulPromiseDayStreak: () => number;
   getCurrentPromiseCount: () => number;
   getPromiseLimit: () => number;
-  getNextPromiseUnlock: () => { streak: number; limit: number } | null;
+    getNextPromiseUnlock: () => { kept: number; limit: number | null } | null;
   hasUnlockedUnlimitedPromises: () => boolean;
   canCreatePromise: () => boolean;
   getPromiseProgress: () => {
-    currentStreak: number;
-    bestStreak: number;
+    currentKept: number;
+    bestKept: number;
     unlockedLevel: number;
     currentLimit: number;
     currentPromiseCount: number;
-    nextUnlock: { streak: number; limit: number } | null;
+    nextUnlock: { kept: number; limit: number | null } | null;
     progress: number;
-    daysRemaining: number;
+    remainingKept: number;
   };
   getPromiseTierName: () => string;
 }
@@ -896,21 +895,6 @@ useEffect(() => {
     });
   }
 
-  function getSuccessfulPromiseDayStreak(): number {
-    let streak = 0;
-    const today = getTodayStr();
-    let d = new Date(today + 'T00:00:00');
-    while (true) {
-      const ds = formatDate(d);
-      if (hasCompletedAllPromisesOn(ds)) {
-        streak++;
-        d.setDate(d.getDate() - 1);
-      } else {
-        break;
-      }
-    }
-    return streak;
-  }
 
   function getCurrentPromiseCount(): number {
     return habits.filter(h => h.priority === PROMISE_PRIORITY && !h.archived).length;
@@ -921,10 +905,10 @@ useEffect(() => {
     return tier ? (tier.limit ?? Infinity) : 3;
   }
 
-  function getNextPromiseUnlock(): { streak: number; limit: number } | null {
+  function getNextPromiseUnlock(): { kept: number; limit: number | null } | null {
     const next = PROMISE_UNLOCKS[promiseProgress.unlockedLevel + 1];
     if (!next) return null;
-    return { streak: next.kept, limit: next.limit ?? Infinity };
+    return { kept: next.kept, limit: next.limit };
   }
 
   function hasUnlockedUnlimitedPromises(): boolean {
@@ -937,36 +921,43 @@ useEffect(() => {
   }
 
   function getPromiseProgress(): {
-    currentStreak: number;
-    bestStreak: number;
+    currentKept: number;
+    bestKept: number;
     unlockedLevel: number;
     currentLimit: number;
     currentPromiseCount: number;
-    nextUnlock: { streak: number; limit: number } | null;
+    nextUnlock: { kept: number; limit: number | null } | null;
     progress: number;
-    daysRemaining: number;
+    remainingKept: number;
   } {
-    const currentStreak = getSuccessfulPromiseDayStreak();
-    const bestStreak = promiseProgress.maxKept;
+    const currentKept = getPromisesKept();
+    const bestKept = promiseProgress.maxKept;
     const unlockedLevel = promiseProgress.unlockedLevel;
     const currentLimit = getPromiseLimit();
     const currentPromiseCount = getCurrentPromiseCount();
     const nextUnlock = getNextPromiseUnlock();
+
+    const currentTier = PROMISE_UNLOCKS[unlockedLevel] ?? PROMISE_UNLOCKS[0];
+    const milestoneStart = currentTier.kept;
+
     let progress = 100;
-    let daysRemaining = 0;
+    let remainingKept = 0;
     if (nextUnlock) {
-      progress = Math.min(100, Math.round((currentStreak / nextUnlock.streak) * 100));
-      daysRemaining = Math.max(0, nextUnlock.streak - currentStreak);
+      const milestoneEnd = nextUnlock.kept;
+      progress = milestoneEnd > milestoneStart
+        ? Math.min(100, Math.round(((currentKept - milestoneStart) / (milestoneEnd - milestoneStart)) * 100))
+        : 100;
+      remainingKept = Math.max(0, milestoneEnd - currentKept);
     }
     return {
-      currentStreak,
-      bestStreak,
+      currentKept,
+      bestKept,
       unlockedLevel,
       currentLimit,
       currentPromiseCount,
       nextUnlock,
       progress,
-      daysRemaining,
+      remainingKept,
     };
   }
 
@@ -1364,7 +1355,6 @@ habits, logs, freezes, settings,
         getPromisesKept,
         getPromiseHistory,
         hasCompletedAllPromisesOn,
-        getSuccessfulPromiseDayStreak,
         getCurrentPromiseCount,
         getPromiseLimit,
         getNextPromiseUnlock,
