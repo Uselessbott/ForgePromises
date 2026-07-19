@@ -51,10 +51,17 @@ export default function HabitsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const {
-    habits, logs,
-    deleteHabit, archiveHabit, restoreHabit,
+    habits,
+    logs,
+    deleteHabit,
+    archiveHabit,
+    restoreHabit,
     getStreakData,
-    getLogForHabit, searchHabits,
+    getLogForHabit,
+    searchHabits,
+    getCurrentPromiseCount,
+    getPromiseLimit,
+    hasUnlockedUnlimitedPromises,
   } = useHabits();
   const [filter, setFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,6 +69,10 @@ export default function HabitsScreen() {
 
   const today = getTodayStr();
   const weekStart = getWeekStart(today);
+
+  const promiseCount = getCurrentPromiseCount();
+  const promiseLimit = getPromiseLimit();
+  const unlimitedPromises = hasUnlockedUnlimitedPromises();
 
 
   const activeHabits = useMemo(() => habits.filter(h => !h.archived), [habits]);
@@ -191,6 +202,84 @@ export default function HabitsScreen() {
             <View style={styles.statItem}>
               <Text style={[styles.statNum, { color: colors.foreground }]}>{archivedHabits.length}</Text>
               <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Archived</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Promise Capacity */}
+        {!searchQuery.trim() && filter === 'all' && (
+          <View
+            style={[
+              styles.statsBar,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                marginTop: -8,
+              },
+            ]}
+          >
+            <View style={styles.statItem}>
+              <Text style={styles.statNum}>❤️</Text>
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: colors.mutedForeground },
+                ]}
+              >
+                Promises
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.statDivider,
+                { backgroundColor: colors.border },
+              ]}
+            />
+
+            <View style={styles.statItem}>
+              <Text
+                style={[
+                  styles.statNum,
+                  { color: colors.primary },
+                ]}
+              >
+                {promiseCount}
+              </Text>
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: colors.mutedForeground },
+                ]}
+              >
+                Current
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.statDivider,
+                { backgroundColor: colors.border },
+              ]}
+            />
+
+            <View style={styles.statItem}>
+              <Text
+                style={[
+                  styles.statNum,
+                  { color: colors.foreground },
+                ]}
+              >
+                {unlimitedPromises ? "∞" : promiseLimit}
+              </Text>
+              <Text
+                style={[
+                  styles.statLabel,
+                  { color: colors.mutedForeground },
+                ]}
+              >
+                Capacity
+              </Text>
             </View>
           </View>
         )}

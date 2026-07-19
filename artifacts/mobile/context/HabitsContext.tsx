@@ -783,7 +783,21 @@ const PROMISE_UNLOCKS = [
 
   function selectDailyPromise(habitId: string) {
     const today = getTodayStr();
-    const dp = { habitId, date: today, selectedAt: new Date().toISOString() };
+
+    if (hasDailyPromise()) return;
+
+    const habit = habits.find(h => h.id === habitId);
+
+    if (!habit) return;
+    if (habit.priority !== PROMISE_PRIORITY) return;
+    if (!isHabitScheduledForDate(habit, today)) return;
+
+    const dp = {
+      habitId,
+      date: today,
+      selectedAt: new Date().toISOString(),
+    };
+
     setDailyPromise(dp);
     save(KEYS.DAILY_PROMISE, dp);
   }

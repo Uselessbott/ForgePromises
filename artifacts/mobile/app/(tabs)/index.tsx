@@ -35,6 +35,11 @@ export default function TodayScreen() {
     getDailyScore,
     getStreakData,
     getWeeklyTargetProgress,
+    hasDailyPromise,
+    getDailyPromise,
+    getTodayPromiseHabits,
+    isDailyPromiseCompleted,
+    selectDailyPromise,
     markHabit,
     applyStreakFreeze,
     canUseStreakFreeze,
@@ -52,6 +57,11 @@ export default function TodayScreen() {
   const score = getDailyScore(today);
   const todayHabits = getHabitsForDate(today);
   const quote = useMemo(() => getDailyQuote(), [today]);
+
+  const promiseHabits = getTodayPromiseHabits();
+  const currentPromise = getDailyPromise();
+  const hasPromise = hasDailyPromise();
+  const promiseCompleted = isDailyPromiseCompleted();
   const remaining = score.total - score.completed;
 
   const bestStreak = useMemo(() => {
@@ -189,6 +199,77 @@ export default function TodayScreen() {
             </View>
           </View>
         </View>
+
+        {/* Today's Promise */}
+        {promiseHabits.length > 0 && (
+          <View
+            style={[
+              styles.quoteCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                marginBottom: 18,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.sectionTitle,
+                {
+                  color: colors.primary,
+                  marginBottom: 10,
+                },
+              ]}
+            >
+              ❤️ TODAY'S PROMISE
+            </Text>
+
+            {!hasPromise ? (
+              promiseHabits.map(habit => (
+                <TouchableOpacity
+                  key={habit.id}
+                  onPress={() => selectDailyPromise(habit.id)}
+                  style={{ paddingVertical: 10 }}
+                >
+                  <Text
+                    style={[
+                      styles.quoteText,
+                      { color: colors.foreground },
+                    ]}
+                  >
+                    {habit.emoji} {habit.name}
+                  </Text>
+                </TouchableOpacity>
+              ))
+            ) : (
+              <>
+                <Text
+                  style={[
+                    styles.quoteText,
+                    { color: colors.foreground },
+                  ]}
+                >
+                  {currentPromise?.emoji} {currentPromise?.name}
+                </Text>
+
+                <Text
+                  style={[
+                    styles.scoreLabel,
+                    {
+                      color: promiseCompleted
+                        ? "#22c55e"
+                        : colors.mutedForeground,
+                    },
+                  ]}
+                >
+                  {promiseCompleted
+                    ? "✅ Promise Kept"
+                    : "Today's chosen promise"}
+                </Text>
+              </>
+            )}
+          </View>
+        )}
 
         {/* Habits by Priority */}
         {todayHabits.length === 0 ? (
