@@ -7,6 +7,7 @@ export type HabitFrequency =
   | 'specific_days'
   | 'monthly';
 
+export type Priority = 'promise' | 'important' | 'optional';
 export type RepetitionType =
   | 'forever'
   | 'days'
@@ -33,6 +34,8 @@ export interface Habit {
   emoji?: string;
 
   categoryId: string;
+
+  priority?: Priority; // defaults to optional
   createdAt: string;
   archived: boolean;
   sortOrder: number;
