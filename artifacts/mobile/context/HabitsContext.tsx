@@ -303,6 +303,7 @@ useEffect(() => {
     const habitList = scheduled.map(hb => ({
       id: hb.id,
       name: hb.name,
+      priority: hb.priority || 'optional',
       completed: l.some(log =>
         log.habitId === hb.id &&
         log.date === today &&
@@ -423,6 +424,7 @@ useEffect(() => {
   async function createHabit(data: Omit<Habit, 'id' | 'createdAt' | 'archived' | 'sortOrder'>) {
     const h: Habit = {
       ...data,
+      priority: data.priority || 'optional',
       id: generateId(),
       createdAt: getTodayStr(),
       archived: false,
