@@ -37,10 +37,12 @@ const KEYS = {
   PROMISE_PROGRESS: '@fg:promise_progress',
 };
 const PROMISE_UNLOCKS = [
-  { streak: 0, limit: 3 },
-  { streak: 10, limit: 5 },
-  { streak: 30, limit: 10 },
-  { streak: 90, limit: Infinity },
+  { kept: 0, limit: 3 },
+  { kept: 20, limit: 4 },
+  { kept: 50, limit: 5 },
+  { kept: 100, limit: 6 },
+  { kept: 200, limit: 7 },
+  { kept: 400, limit: null },  // null = unlimited
 ];
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -915,13 +917,14 @@ useEffect(() => {
   }
 
   function getPromiseLimit(): number {
-    const currentLevel = PROMISE_UNLOCKS[promiseProgress.unlockedLevel];
-    return currentLevel ? currentLevel.limit : 3;
+    const tier = PROMISE_UNLOCKS[promiseProgress.unlockedLevel];
+    return tier ? (tier.limit ?? Infinity) : 3;
   }
 
   function getNextPromiseUnlock(): { streak: number; limit: number } | null {
     const next = PROMISE_UNLOCKS[promiseProgress.unlockedLevel + 1];
-    return next || null;
+    if (!next) return null;
+    return { streak: next.kept, limit: next.limit ?? Infinity };
   }
 
   function hasUnlockedUnlimitedPromises(): boolean {
