@@ -33,6 +33,7 @@ const KEYS = {
   SETTINGS: '@fg:settings',
   FREEZES: '@fg:freezes',
   TODAY_TASKS: '@fg:today_tasks',
+  DAILY_PROMISE: '@fg:daily_promise',
 };
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -90,6 +91,16 @@ interface HabitsContextType {
   getHabitCompletionHistory: (habitId: string, days: number) => Array<{ date: string; completed: boolean }>;
   getOverallConsistency: () => Array<{ date: string; color: 'none' | 'red' | 'yellow' | 'green' }>;
   searchHabits: (query: string) => Habit[];
+  dailyPromise: { habitId: string; date: string; selectedAt: string } | null;
+  selectDailyPromise: (habitId: string) => void;
+  clearDailyPromise: () => void;
+  hasDailyPromise: () => boolean;
+  getPromisesKept: () => number;
+  getTodayPromiseStats: () => { total: number; completed: number; remaining: number; completionPercent: number };
+  getTodayPromiseHabits: () => Habit[];
+  isDailyPromiseCompleted: () => boolean;
+  getPromiseHistory: () => Array<{ date: string; habitId: string; habitName: string; emoji: string }>;
+  getDailyPromise: () => Habit | undefined;
 }
 
 const HabitsContext = createContext<HabitsContextType | null>(null);
@@ -106,6 +117,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   const [todayTasks, setTodayTasks] = useState<TodayTask[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [isLoading, setIsLoading] = useState(true);
+  const [dailyPromise, setDailyPromise] = useState<{ habitId: string; date: string; selectedAt: string } | null>(null);
   const resetRanRef = useRef(false);
 
   useEffect(() => {
@@ -130,6 +142,11 @@ const [h, l, s, f, tt] = await Promise.all([
         }
         const loadedFreezes: StreakFreeze[] = f ? JSON.parse(f) : [];
         const loadedTodayTasks: TodayTask[] = tt ? JSON.parse(tt) : [];
+        const dp = await AsyncStorage.getItem(KEYS.DAILY_PROMISE);
+        const parsedDp: { habitId: string; date: string; selectedAt: string } | null = dp ? JSON.parse(dp) : null;
+        if (parsedDp && parsedDp.date === getTodayStr()) {
+          setDailyPromise(parsedDp);
+        }
         if (!resetRanRef.current) {
           resetRanRef.current = true;
           const { newLogs, updatedSettings, wasReset } = runDailyReset(loadedHabits, loadedLogs, loadedSettings);
@@ -342,6 +359,12 @@ useEffect(() => {
     // widgets. Fire-and-forget with a caught rejection: a failed snapshot
     // write should never break the React Native app.
     try {
+      const promiseHabits = scheduled.filter(hb => hb.priority === PROMISE_PRIORITY);
+      const promisesCompleted = promiseHabits.filter(hb =>
+        habitList.find(hl => hl.id === hb.id)?.completed
+      ).length;
+      const promisesTotal = promiseHabits.length;
+
       const snapshot = {
         version: 1,
         theme: currentSettings.theme,
@@ -359,6 +382,10 @@ useEffect(() => {
           completed: t.completed,
         })),
         heatmap: history,
+        promisesCompleted,
+        promisesTotal,
+        hasDailyPromise: hasDailyPromise(),
+        selectedPromiseName: getDailyPromise()?.name,
       };
       console.log("ForgeWidget: writeSnapshot", snapshot.completed, snapshot.total, snapshot.streak);
 
@@ -696,6 +723,80 @@ useEffect(() => {
     const newFreezes: StreakFreeze[] = [...freezes, { habitId: 'global', month, usedDate: today }];
     setFreezesAndSave(newFreezes);
     return true;
+  }
+
+
+  const PROMISE_PRIORITY = 'promise';
+
+  function selectDailyPromise(habitId: string) {
+    const today = getTodayStr();
+    const dp = { habitId, date: today, selectedAt: new Date().toISOString() };
+    setDailyPromise(dp);
+    save(KEYS.DAILY_PROMISE, dp);
+  }
+
+  function clearDailyPromise() {
+    setDailyPromise(null);
+    save(KEYS.DAILY_PROMISE, null);
+  }
+
+  function hasDailyPromise(): boolean {
+    return !!dailyPromise && dailyPromise.date === getTodayStr();
+  }
+
+  function getPromisesKept(): number {
+    const promiseHabitIds = new Set(habits.filter(h => h.priority === PROMISE_PRIORITY).map(h => h.id));
+    const completedSet = new Set<string>();
+    for (const l of logs) {
+      if (l.status === 'completed' && promiseHabitIds.has(l.habitId)) {
+        completedSet.add(`${l.habitId}_${l.date}`);
+      }
+    }
+    return completedSet.size;
+  }
+
+  function getTodayPromiseStats(): { total: number; completed: number; remaining: number; completionPercent: number } {
+    const today = getTodayStr();
+    const promises = getHabitsForDate(today).filter(h => h.priority === PROMISE_PRIORITY);
+    const completed = promises.filter(h => {
+      const log = getLogForHabit(h.id, today);
+      return log?.status === 'completed';
+    }).length;
+    const total = promises.length;
+    const remaining = total - completed;
+    const completionPercent = total === 0 ? 0 : Math.round((completed / total) * 100);
+    return { total, completed, remaining, completionPercent };
+  }
+
+  function getTodayPromiseHabits(): Habit[] {
+    return getHabitsForDate(getTodayStr()).filter(h => h.priority === PROMISE_PRIORITY);
+  }
+
+  function isDailyPromiseCompleted(): boolean {
+    const today = getTodayStr();
+    if (!dailyPromise || dailyPromise.date !== today) return false;
+    const log = getLogForHabit(dailyPromise.habitId, today);
+    return log?.status === 'completed';
+  }
+
+  function getPromiseHistory(): Array<{ date: string; habitId: string; habitName: string; emoji: string }> {
+    const promiseHabitIds = new Set(habits.filter(h => h.priority === PROMISE_PRIORITY).map(h => h.id));
+    const promiseLogs = logs.filter(l => l.status === 'completed' && promiseHabitIds.has(l.habitId));
+    promiseLogs.sort((a, b) => b.date.localeCompare(a.date));
+    return promiseLogs.map(l => {
+      const habit = habits.find(h => h.id === l.habitId);
+      return {
+        date: l.date,
+        habitId: l.habitId,
+        habitName: habit?.name ?? 'Unknown Promise',
+        emoji: habit?.emoji ?? '❤️',
+      };
+    });
+  }
+
+  function getDailyPromise(): Habit | undefined {
+    if (!hasDailyPromise()) return undefined;
+    return habits.find(h => h.id === dailyPromise!.habitId && h.priority === PROMISE_PRIORITY);
   }
 
   function updateSettings(updates: Partial<AppSettings>) {
@@ -1070,6 +1171,17 @@ habits, logs, freezes, settings,
       getHabitCompletionHistory,
       getOverallConsistency,
       searchHabits,
+
+        dailyPromise,
+        selectDailyPromise,
+        clearDailyPromise,
+        hasDailyPromise,
+        getDailyPromise,
+        isDailyPromiseCompleted,
+        getTodayPromiseHabits,
+        getTodayPromiseStats,
+        getPromisesKept,
+        getPromiseHistory,
 
       addTodayTask,
       toggleTodayTask,

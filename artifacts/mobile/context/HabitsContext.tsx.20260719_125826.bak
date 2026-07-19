@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { Platform, AppState, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Habit, Category, HabitLog, AppSettings, DailyScore,
+  Habit, HabitLog, AppSettings, DailyScore,
   LogStatus, LifetimeStats, WeeklyStats, MonthlyStats, DailyStats, StreakFreeze, TodayTask, Subtask,
 } from './types';
 import {
@@ -29,7 +29,6 @@ import {
 
 const KEYS = {
   HABITS: '@fg:habits',
-  CATEGORIES: '@fg:categories',
   LOGS: '@fg:logs',
   SETTINGS: '@fg:settings',
   FREEZES: '@fg:freezes',
@@ -46,16 +45,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   accentColor: 'orange',
 };
 
-const DEFAULT_CATEGORIES: Category[] = [
-  { id: 'cat_fitness', name: 'Fitness', emoji: '💪', order: 0, collapsed: false },
-  { id: 'cat_learning', name: 'Learning', emoji: '📚', order: 1, collapsed: false },
-  { id: 'cat_mindset', name: 'Mindset', emoji: '🧠', order: 2, collapsed: false },
-  { id: 'cat_finance', name: 'Finance', emoji: '💰', order: 3, collapsed: false },
-];
 
 interface HabitsContextType {
   habits: Habit[];
-  categories: Category[];
   logs: HabitLog[];
   freezes: StreakFreeze[];
   settings: AppSettings;
@@ -70,11 +62,6 @@ interface HabitsContextType {
   deleteHabit: (id: string) => void;
   archiveHabit: (id: string) => void;
   restoreHabit: (id: string) => void;
-  createCategory: (data: Omit<Category, 'id' | 'order' | 'collapsed'>) => void;
-  updateCategory: (id: string, updates: Partial<Category>) => void;
-  deleteCategory: (id: string) => Promise<void>;
-  reorderCategories: (orderedIds: string[]) => void;
-  toggleCategoryCollapsed: (id: string) => void;
   markHabit: (habitId: string, date: string) => void;
   addSubtask: (habitId: string, title: string) => Promise<void>;
   toggleSubtask: (habitId: string, subtaskId: string, date: string) => Promise<void>;
@@ -114,7 +101,6 @@ async function save(key: string, data: unknown) {
 
 export function HabitsProvider({ children }: { children: React.ReactNode }) {
   const [habits, setHabits] = useState<Habit[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [freezes, setFreezes] = useState<StreakFreeze[]>([]);
   const [todayTasks, setTodayTasks] = useState<TodayTask[]>([]);
@@ -125,16 +111,14 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [h, c, l, s, f, tt] = await Promise.all([
+const [h, l, s, f, tt] = await Promise.all([
           AsyncStorage.getItem(KEYS.HABITS),
-          AsyncStorage.getItem(KEYS.CATEGORIES),
           AsyncStorage.getItem(KEYS.LOGS),
           AsyncStorage.getItem(KEYS.SETTINGS),
           AsyncStorage.getItem(KEYS.FREEZES),
           AsyncStorage.getItem(KEYS.TODAY_TASKS),
         ]);
         const loadedHabits: Habit[] = h ? JSON.parse(h) : [];
-        const loadedCategories: Category[] = c ? JSON.parse(c) : DEFAULT_CATEGORIES;
         const loadedLogs: HabitLog[] = l ? JSON.parse(l) : [];
         const loadedSettings: AppSettings = s ? { ...DEFAULT_SETTINGS, ...JSON.parse(s) } : DEFAULT_SETTINGS;
         // Migrate legacy 'dark' theme to 'super_amoled'
@@ -146,7 +130,6 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
         }
         const loadedFreezes: StreakFreeze[] = f ? JSON.parse(f) : [];
         const loadedTodayTasks: TodayTask[] = tt ? JSON.parse(tt) : [];
-        if (!c) save(KEYS.CATEGORIES, DEFAULT_CATEGORIES);
         if (!resetRanRef.current) {
           resetRanRef.current = true;
           const { newLogs, updatedSettings, wasReset } = runDailyReset(loadedHabits, loadedLogs, loadedSettings);
@@ -159,7 +142,6 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
             }
           } catch {}
           setHabits(loadedHabits);
-          setCategories(loadedCategories);
           setLogs(newLogs);
           setSettings(finalSettings);
           setFreezes(loadedFreezes);
@@ -184,7 +166,6 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
           );
         }
       } catch {
-        setCategories(DEFAULT_CATEGORIES);
       }
       setIsLoading(false);
     })();
@@ -303,6 +284,7 @@ useEffect(() => {
     const habitList = scheduled.map(hb => ({
       id: hb.id,
       name: hb.name,
+      priority: hb.priority || 'optional',
       completed: l.some(log =>
         log.habitId === hb.id &&
         log.date === today &&
@@ -400,7 +382,6 @@ useEffect(() => {
     await save(KEYS.HABITS, h);
     await refreshWidget(h, logs);
   }
-  function setCatsAndSave(c: Category[]) { setCategories(c); save(KEYS.CATEGORIES, c); }
   async function setLogsAndSave(l: HabitLog[]) {
     setLogs(l);
     await save(KEYS.LOGS, l);
@@ -423,6 +404,7 @@ useEffect(() => {
   async function createHabit(data: Omit<Habit, 'id' | 'createdAt' | 'archived' | 'sortOrder'>) {
     const h: Habit = {
       ...data,
+      priority: data.priority || 'optional',
       id: generateId(),
       createdAt: getTodayStr(),
       archived: false,
@@ -469,30 +451,10 @@ useEffect(() => {
   async function archiveHabit(id: string) { await updateHabit(id, { archived: true }); }
   async function restoreHabit(id: string) { await updateHabit(id, { archived: false }); }
 
-  function createCategory(data: Omit<Category, 'id' | 'order' | 'collapsed'>) {
-    const c: Category = { ...data, id: generateId(), order: categories.length, collapsed: false };
-    setCatsAndSave([...categories, c]);
-  }
 
-  function updateCategory(id: string, updates: Partial<Category>) {
-    setCatsAndSave(categories.map(c => c.id === id ? { ...c, ...updates } : c));
-  }
 
-  async function deleteCategory(id: string) {
-    setCatsAndSave(categories.filter(c => c.id !== id));
-    await setHabitsAndSave(habits.map(h => h.categoryId === id ? { ...h, categoryId: '' } : h));
-  }
 
-  function reorderCategories(orderedIds: string[]) {
-    const reordered = orderedIds
-      .map((id, index) => { const cat = categories.find(c => c.id === id); return cat ? { ...cat, order: index } : null; })
-      .filter((c): c is Category => c !== null);
-    setCatsAndSave(reordered);
-  }
 
-  function toggleCategoryCollapsed(id: string) {
-    setCatsAndSave(categories.map(c => c.id === id ? { ...c, collapsed: !c.collapsed } : c));
-  }
 
   async function markHabit(habitId: string, date: string) {
     const today = getTodayStr();
@@ -770,17 +732,14 @@ useEffect(() => {
   async function resetAllData(): Promise<void> {
     await Promise.all([
       AsyncStorage.removeItem(KEYS.HABITS),
-      AsyncStorage.removeItem(KEYS.CATEGORIES),
       AsyncStorage.removeItem(KEYS.LOGS),
       AsyncStorage.removeItem(KEYS.SETTINGS),
       AsyncStorage.removeItem(KEYS.FREEZES),
     ]);
     setHabits([]);
-    setCategories(DEFAULT_CATEGORIES);
     setLogs([]);
     setSettings(DEFAULT_SETTINGS);
     setFreezes([]);
-    save(KEYS.CATEGORIES, DEFAULT_CATEGORIES);
     // Bug fix: this previously referenced loadedHabits/newLogs, which don't
     // exist in this function's scope at all (they belong to the cold-start
     // useEffect elsewhere in this file) - that would throw a ReferenceError
@@ -1092,11 +1051,10 @@ useEffect(() => {
 
   return (
     <HabitsContext.Provider value={{
-      habits, categories, logs, freezes, settings,
+habits, logs, freezes, settings,
       todayTasks,
       isLoading,
       createHabit, updateHabit, deleteHabit, archiveHabit, restoreHabit,
-      createCategory, updateCategory, deleteCategory, reorderCategories, toggleCategoryCollapsed,
       markHabit,
       addSubtask,
       toggleSubtask,
