@@ -143,7 +143,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [isLoading, setIsLoading] = useState(true);
   type PromiseProgress = {
-  maxStreak: number;
+  maxKept: number;
   unlockedLevel: number;
   shownDialogs: number[];
 };
@@ -152,7 +152,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
 const [dailyPromise, setDailyPromise] = useState<{ habitId: string; date: string; selectedAt: string } | null>(null);
 
 const [promiseProgress, setPromiseProgress] = useState<PromiseProgress>({
-  maxStreak: 0,
+  maxKept: 0,
   unlockedLevel: 0,
   shownDialogs: [],
 });
@@ -189,7 +189,11 @@ const [h, l, s, f, tt] = await Promise.all([
         const pp = await AsyncStorage.getItem(KEYS.PROMISE_PROGRESS);
         if (pp) {
           const parsed = JSON.parse(pp);
-          setPromiseProgress(parsed);
+          setPromiseProgress({
+            maxKept: parsed.maxKept ?? parsed.maxStreak ?? 0,
+            unlockedLevel: parsed.unlockedLevel ?? 0,
+            shownDialogs: parsed.shownDialogs ?? [],
+          });
         }
 
         if (!resetRanRef.current) {
@@ -945,7 +949,7 @@ const PROMISE_UNLOCKS = [
     daysRemaining: number;
   } {
     const currentStreak = getSuccessfulPromiseDayStreak();
-    const bestStreak = promiseProgress.maxStreak;
+    const bestStreak = promiseProgress.maxKept;
     const unlockedLevel = promiseProgress.unlockedLevel;
     const currentLimit = getPromiseLimit();
     const currentPromiseCount = getCurrentPromiseCount();
