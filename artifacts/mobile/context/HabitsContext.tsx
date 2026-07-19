@@ -319,12 +319,7 @@ useEffect(() => {
       } catch {}
     };
 
-const PROMISE_UNLOCKS = [
-  { streak: 0, limit: 3 },
-  { streak: 10, limit: 5 },
-  { streak: 30, limit: 10 },
-  { streak: 90, limit: Infinity },  // Infinity is for runtime only; never serialize directly
-];
+
 
     reconcile();
 
