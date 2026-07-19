@@ -34,6 +34,7 @@ const KEYS = {
   FREEZES: '@fg:freezes',
   TODAY_TASKS: '@fg:today_tasks',
   DAILY_PROMISE: '@fg:daily_promise',
+  PROMISE_PROGRESS: '@fg:promise_progress',
 };
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -101,7 +102,32 @@ interface HabitsContextType {
   isDailyPromiseCompleted: () => boolean;
   getPromiseHistory: () => Array<{ date: string; habitId: string; habitName: string; emoji: string }>;
   getDailyPromise: () => Habit | undefined;
+  hasCompletedAllPromisesOn: (date: string) => boolean;
+  getSuccessfulPromiseDayStreak: () => number;
+  getCurrentPromiseCount: () => number;
+  getPromiseLimit: () => number;
+  getNextPromiseUnlock: () => { streak: number; limit: number } | null;
+  hasUnlockedUnlimitedPromises: () => boolean;
+  canCreatePromise: () => boolean;
+  getPromiseProgress: () => {
+    currentStreak: number;
+    bestStreak: number;
+    unlockedLevel: number;
+    currentLimit: number;
+    currentPromiseCount: number;
+    nextUnlock: { streak: number; limit: number } | null;
+    progress: number;
+    daysRemaining: number;
+  };
+  getPromiseTierName: () => string;
 }
+
+const PROMISE_UNLOCKS = [
+  { streak: 0, limit: 3 },
+  { streak: 10, limit: 5 },
+  { streak: 30, limit: 10 },
+  { streak: 90, limit: Infinity }, // Runtime only; do not serialize directly.
+];
 
 const HabitsContext = createContext<HabitsContextType | null>(null);
 
@@ -117,7 +143,21 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   const [todayTasks, setTodayTasks] = useState<TodayTask[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [isLoading, setIsLoading] = useState(true);
-  const [dailyPromise, setDailyPromise] = useState<{ habitId: string; date: string; selectedAt: string } | null>(null);
+  type PromiseProgress = {
+  maxStreak: number;
+  unlockedLevel: number;
+  shownDialogs: number[];
+};
+
+
+const [dailyPromise, setDailyPromise] = useState<{ habitId: string; date: string; selectedAt: string } | null>(null);
+
+const [promiseProgress, setPromiseProgress] = useState<PromiseProgress>({
+  maxStreak: 0,
+  unlockedLevel: 0,
+  shownDialogs: [],
+});
+
   const resetRanRef = useRef(false);
 
   useEffect(() => {
@@ -147,6 +187,12 @@ const [h, l, s, f, tt] = await Promise.all([
         if (parsedDp && parsedDp.date === getTodayStr()) {
           setDailyPromise(parsedDp);
         }
+        const pp = await AsyncStorage.getItem(KEYS.PROMISE_PROGRESS);
+        if (pp) {
+          const parsed = JSON.parse(pp);
+          setPromiseProgress(parsed);
+        }
+
         if (!resetRanRef.current) {
           resetRanRef.current = true;
           const { newLogs, updatedSettings, wasReset } = runDailyReset(loadedHabits, loadedLogs, loadedSettings);
@@ -269,6 +315,8 @@ useEffect(() => {
         );
       } catch {}
     };
+
+
     reconcile();
 
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -779,17 +827,36 @@ useEffect(() => {
     return log?.status === 'completed';
   }
 
-  function getPromiseHistory(): Array<{ date: string; habitId: string; habitName: string; emoji: string }> {
-    const promiseHabitIds = new Set(habits.filter(h => h.priority === PROMISE_PRIORITY).map(h => h.id));
-    const promiseLogs = logs.filter(l => l.status === 'completed' && promiseHabitIds.has(l.habitId));
-    promiseLogs.sort((a, b) => b.date.localeCompare(a.date));
+  function getPromiseHistory(): Array<{
+    date: string;
+    habitId: string;
+    habitName: string;
+    emoji: string;
+    status: 'completed' | 'missed';
+  }> {
+    const promiseHabitIds = new Set(
+      habits
+        .filter(h => h.priority === PROMISE_PRIORITY)
+        .map(h => h.id)
+    );
+
+    const promiseLogs = logs
+      .filter(
+        l =>
+          promiseHabitIds.has(l.habitId) &&
+          (l.status === 'completed' || l.status === 'missed')
+      )
+      .sort((a, b) => b.date.localeCompare(a.date));
+
     return promiseLogs.map(l => {
       const habit = habits.find(h => h.id === l.habitId);
+
       return {
         date: l.date,
         habitId: l.habitId,
         habitName: habit?.name ?? 'Unknown Promise',
         emoji: habit?.emoji ?? '❤️',
+        status: l.status as 'completed' | 'missed',
       };
     });
   }
@@ -797,6 +864,99 @@ useEffect(() => {
   function getDailyPromise(): Habit | undefined {
     if (!hasDailyPromise()) return undefined;
     return habits.find(h => h.id === dailyPromise!.habitId && h.priority === PROMISE_PRIORITY);
+  }
+
+
+  function hasCompletedAllPromisesOn(date: string): boolean {
+    const promises = getHabitsForDate(date).filter(h => h.priority === PROMISE_PRIORITY);
+    if (promises.length === 0) return false;
+    return promises.every(h => {
+      const log = getLogForHabit(h.id, date);
+      return log?.status === 'completed';
+    });
+  }
+
+  function getSuccessfulPromiseDayStreak(): number {
+    let streak = 0;
+    const today = getTodayStr();
+    let d = new Date(today + 'T00:00:00');
+    while (true) {
+      const ds = formatDate(d);
+      if (hasCompletedAllPromisesOn(ds)) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function getCurrentPromiseCount(): number {
+    return habits.filter(h => h.priority === PROMISE_PRIORITY && !h.archived).length;
+  }
+
+  function getPromiseLimit(): number {
+    const currentLevel = PROMISE_UNLOCKS[promiseProgress.unlockedLevel];
+    return currentLevel ? currentLevel.limit : 3;
+  }
+
+  function getNextPromiseUnlock(): { streak: number; limit: number } | null {
+    const next = PROMISE_UNLOCKS[promiseProgress.unlockedLevel + 1];
+    return next || null;
+  }
+
+  function hasUnlockedUnlimitedPromises(): boolean {
+    return promiseProgress.unlockedLevel >= PROMISE_UNLOCKS.length - 1;
+  }
+
+  function canCreatePromise(): boolean {
+    if (hasUnlockedUnlimitedPromises()) return true;
+    return getCurrentPromiseCount() < getPromiseLimit();
+  }
+
+  function getPromiseProgress(): {
+    currentStreak: number;
+    bestStreak: number;
+    unlockedLevel: number;
+    currentLimit: number;
+    currentPromiseCount: number;
+    nextUnlock: { streak: number; limit: number } | null;
+    progress: number;
+    daysRemaining: number;
+  } {
+    const currentStreak = getSuccessfulPromiseDayStreak();
+    const bestStreak = promiseProgress.maxStreak;
+    const unlockedLevel = promiseProgress.unlockedLevel;
+    const currentLimit = getPromiseLimit();
+    const currentPromiseCount = getCurrentPromiseCount();
+    const nextUnlock = getNextPromiseUnlock();
+    let progress = 100;
+    let daysRemaining = 0;
+    if (nextUnlock) {
+      progress = Math.min(100, Math.round((currentStreak / nextUnlock.streak) * 100));
+      daysRemaining = Math.max(0, nextUnlock.streak - currentStreak);
+    }
+    return {
+      currentStreak,
+      bestStreak,
+      unlockedLevel,
+      currentLimit,
+      currentPromiseCount,
+      nextUnlock,
+      progress,
+      daysRemaining,
+    };
+  }
+
+  function getPromiseTierName(): string {
+    switch (promiseProgress.unlockedLevel) {
+      case 0: return 'Beginner';
+      case 1: return 'Disciplined';
+      case 2: return 'Committed';
+      case 3: return 'Master';
+      default: return 'Beginner';
+    }
   }
 
   function updateSettings(updates: Partial<AppSettings>) {
@@ -1182,6 +1342,15 @@ habits, logs, freezes, settings,
         getTodayPromiseStats,
         getPromisesKept,
         getPromiseHistory,
+        hasCompletedAllPromisesOn,
+        getSuccessfulPromiseDayStreak,
+        getCurrentPromiseCount,
+        getPromiseLimit,
+        getNextPromiseUnlock,
+        hasUnlockedUnlimitedPromises,
+        canCreatePromise,
+        getPromiseProgress,
+        getPromiseTierName,
 
       addTodayTask,
       toggleTodayTask,
