@@ -28,7 +28,6 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const {
     habits,
-    categories,
     settings,
     todayTasks,
     getHabitsForDate,
@@ -75,11 +74,6 @@ export default function TodayScreen() {
   }
 
   const greeting = getGreeting(settings.userName, remaining, score.completed);
-
-  const sortedCategories = useMemo(
-    () => [...categories].sort((a, b) => a.order - b.order),
-    [categories],
-  );
 
   const now = new Date();
   const dateLabel = `${MONTH_NAMES[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
@@ -196,7 +190,7 @@ export default function TodayScreen() {
           </View>
         </View>
 
-        {/* Habits by Category */}
+        {/* Habits by Priority */}
         {todayHabits.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={{ fontSize: 40, marginBottom: 12 }}>🌅</Text>
@@ -207,18 +201,40 @@ export default function TodayScreen() {
           </View>
         ) : (
           <>
-            {sortedCategories.map(cat => {
-              const catHabits = todayHabits.filter(h => h.categoryId === cat.id);
-              if (catHabits.length === 0) return null;
+            {(['promise', 'important', 'optional'] as const).map(priority => {
+              const priorityHabits = todayHabits.filter(
+                h => (h.priority || 'optional') === priority
+              );
+              if (priorityHabits.length === 0) return null;
+
+              const emoji =
+                priority === 'promise'
+                  ? '❤️'
+                  : priority === 'important'
+                  ? '⭐'
+                  : '🌱';
+
+              const title =
+                priority === 'promise'
+                  ? 'PROMISE'
+                  : priority === 'important'
+                  ? 'IMPORTANT'
+                  : 'OPTIONAL';
+
               return (
-                <View key={cat.id} style={styles.section}>
+                <View key={priority} style={styles.section}>
                   <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>
-                    {cat.emoji} {cat.name.toUpperCase()}
+                    {emoji} {title}
                   </Text>
-                  {catHabits.map(habit => {
+
+                  {priorityHabits.map(habit => {
                     const log = getLogForHabit(habit.id, today);
                     const { current } = getStreakData(habit.id);
-                    const weeklyProgress = habit.frequency === 'weekly_target' ? getWeeklyTargetProgress(habit.id, weekStart) : undefined;
+                    const weeklyProgress =
+                      habit.frequency === 'weekly_target'
+                        ? getWeeklyTargetProgress(habit.id, weekStart)
+                        : undefined;
+
                     return (
                       <HabitCard
                         key={habit.id}
@@ -243,38 +259,6 @@ export default function TodayScreen() {
                 </View>
               );
             })}
-            {(() => {
-              const uncategorized = todayHabits.filter(h => !categories.find(c => c.id === h.categoryId));
-              if (uncategorized.length === 0) return null;
-              return (
-                <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>OTHER</Text>
-                  {uncategorized.map(habit => {
-                    const log = getLogForHabit(habit.id, today);
-                    const { current } = getStreakData(habit.id);
-                    return (
-                      <HabitCard
-                        key={habit.id}
-                        habit={habit}
-                        log={log}
-                        streak={current}
-                        isToday={true}
-                        onToggle={() => handleToggle(habit.id)}
-                        onToggleSubtask={(subtaskId) =>
-                          toggleSubtask(habit.id, subtaskId, today)
-                        }
-                        onRenameSubtask={(subtaskId, title) =>
-                          renameSubtask(habit.id, subtaskId, title)
-                        }
-                        onDeleteSubtask={(subtaskId) =>
-                          deleteSubtask(habit.id, subtaskId)
-                        }
-                      />
-                    );
-                  })}
-                </View>
-              );
-            })()}
           </>
         )}
 

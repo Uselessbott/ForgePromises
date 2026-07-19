@@ -25,7 +25,7 @@ export function HomeScreen() {
       name: newHabitName.trim(),
       description: '',
       notes: '',
-      categoryId: '',
+      priority: 'optional',
       frequency: 'daily',
       weekdays: [],
       monthlyDates: [],

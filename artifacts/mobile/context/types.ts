@@ -33,8 +33,6 @@ export interface Habit {
   notes?: string;
   emoji?: string;
 
-  categoryId: string;
-
   priority?: Priority; // defaults to optional
   createdAt: string;
   archived: boolean;
@@ -58,13 +56,6 @@ export interface Habit {
   subtasks?: Subtask[];
 }
 
-export interface Category {
-  id: string;
-  name: string;
-  emoji: string;
-  order: number;
-  collapsed: boolean;
-}
 
 export interface HabitLog {
   id: string;

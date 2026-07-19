@@ -12,6 +12,7 @@ import { useHabits } from '@/context/HabitsContext';
 import { Habit } from '@/context/types';
 import { getTodayStr, getWeekStart } from '@/utils/scheduling';
 
+const PRIORITY_ORDER = ['promise', 'important', 'optional'] as const;
 type FilterType = 'all' | 'daily' | 'weekly' | 'weekly_target' | 'monthly' | 'archived';
 
 function FrequencyBadge({ habit }: { habit: Habit }) {
@@ -50,9 +51,9 @@ export default function HabitsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const {
-    habits, categories, logs,
+    habits, logs,
     deleteHabit, archiveHabit, restoreHabit,
-    toggleCategoryCollapsed, deleteCategory, updateCategory, getStreakData,
+    getStreakData,
     getLogForHabit, searchHabits,
   } = useHabits();
   const [filter, setFilter] = useState<FilterType>('all');
@@ -62,7 +63,6 @@ export default function HabitsScreen() {
   const today = getTodayStr();
   const weekStart = getWeekStart(today);
 
-  const sortedCategories = useMemo(() => [...categories].sort((a, b) => a.order - b.order), [categories]);
 
   const activeHabits = useMemo(() => habits.filter(h => !h.archived), [habits]);
   const archivedHabits = useMemo(() => habits.filter(h => h.archived), [habits]);
@@ -108,16 +108,6 @@ export default function HabitsScreen() {
     restoreHabit(habitId);
   }
 
-  function handleDeleteCategory(catId: string, catName: string) {
-    Alert.alert(
-      'Delete Category',
-      `Delete "${catName}"? Habits in this category will become uncategorized.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => deleteCategory(catId) },
-      ],
-    );
-  }
 
   const filters: { key: FilterType; label: string }[] = [
     { key: 'all', label: 'All' },
@@ -128,7 +118,7 @@ export default function HabitsScreen() {
     { key: 'archived', label: 'Archived' },
   ];
 
-  const showByCategory = !searchQuery.trim() && filter === 'all' && !showSearch;
+  const showByPriority = !searchQuery.trim() && filter === 'all' && !showSearch;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -143,9 +133,6 @@ export default function HabitsScreen() {
           <View style={styles.headerActions}>
             <TouchableOpacity onPress={() => setShowSearch(s => !s)} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Feather name={showSearch ? 'x' : 'search'} size={18} color={colors.mutedForeground} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/category-form')} style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Feather name="tag" size={18} color={colors.mutedForeground} />
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/habit-form')} style={[styles.addBtn, { backgroundColor: colors.primary }]}>
               <Feather name="plus" size={18} color="#fff" />
@@ -209,29 +196,19 @@ export default function HabitsScreen() {
         )}
 
         {/* Content */}
-        {showByCategory ? (
+        {showByPriority ? (
           <>
-            {sortedCategories.map(cat => {
-              const catHabits = activeHabits.filter(h => h.categoryId === cat.id);
+            {PRIORITY_ORDER.map(priority => {
+              const priorityHabits = activeHabits.filter(h => (h.priority || 'optional') === priority);
+              if (priorityHabits.length === 0) return null;
+              const emoji = priority === 'promise' ? '❤️' : priority === 'important' ? '⭐' : '🌱';
+              const label = priority.charAt(0).toUpperCase() + priority.slice(1);
               return (
-                <View key={cat.id} style={styles.section}>
-                  <TouchableOpacity onPress={() => toggleCategoryCollapsed(cat.id)} style={styles.catHeader} activeOpacity={0.7}>
-                    <View style={styles.catLeft}>
-                      <Text style={styles.catEmoji}>{cat.emoji}</Text>
-                      <Text style={[styles.catName, { color: colors.foreground }]}>{cat.name}</Text>
-                      <Text style={[styles.catCount, { color: colors.mutedForeground }]}>({catHabits.length})</Text>
-                    </View>
-                    <View style={styles.catActions}>
-                      <TouchableOpacity onPress={() => router.push({ pathname: '/category-form', params: { catId: cat.id } })} style={styles.catActionBtn}>
-                        <Feather name="edit-2" size={14} color={colors.mutedForeground} />
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => handleDeleteCategory(cat.id, cat.name)} style={styles.catActionBtn}>
-                        <Feather name="trash-2" size={14} color={colors.mutedForeground} />
-                      </TouchableOpacity>
-                      <Feather name={cat.collapsed ? 'chevron-right' : 'chevron-down'} size={16} color={colors.mutedForeground} />
-                    </View>
-                  </TouchableOpacity>
-                  {!cat.collapsed && catHabits.map(habit => (
+                <View key={priority} style={styles.section}>
+                  <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>
+                    {emoji} {label.toUpperCase()}
+                  </Text>
+                  {priorityHabits.map(habit => (
                     <HabitListItem
                       key={habit.id}
                       habit={habit}
@@ -246,18 +223,6 @@ export default function HabitsScreen() {
                 </View>
               );
             })}
-            {(() => {
-              const uncategorized = activeHabits.filter(h => !categories.find(c => c.id === h.categoryId));
-              if (uncategorized.length === 0) return null;
-              return (
-                <View style={styles.section}>
-                  <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>UNCATEGORIZED</Text>
-                  {uncategorized.map(habit => (
-                    <HabitListItem key={habit.id} habit={habit} colors={colors} streakData={getStreakData(habit.id)} todayLog={getLogForHabit(habit.id, today)} onEdit={() => handleEdit(habit.id)} onArchive={() => handleArchive(habit.id, habit.name)} onDelete={() => handleDelete(habit.id, habit.name)} />
-                  ))}
-                </View>
-              );
-            })()}
           </>
         ) : (
           <View style={styles.section}>
