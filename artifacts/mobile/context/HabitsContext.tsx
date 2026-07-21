@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Platform, AppState, NativeModules } from 'react-native';
+import { Alert, Platform, AppState, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Habit, HabitLog, AppSettings, DailyScore,
@@ -482,6 +482,14 @@ useEffect(() => {
   }
 
   async function createHabit(data: Omit<Habit, 'id' | 'createdAt' | 'archived' | 'sortOrder'>) {
+    if ((data.priority || 'optional') === PROMISE_PRIORITY && !canCreatePromise()) {
+      Alert.alert(
+        'Promise limit reached',
+        'Complete more Promises to unlock additional Promise slots.'
+      );
+      return;
+    }
+
     const h: Habit = {
       ...data,
       priority: data.priority || 'optional',
@@ -499,6 +507,20 @@ useEffect(() => {
 
   async function updateHabit(id: string, updates: Partial<Habit>) {
     const updatedHabit = habits.find(h => h.id === id);
+
+    if (
+      updates.priority === PROMISE_PRIORITY &&
+      updatedHabit &&
+      updatedHabit.priority !== PROMISE_PRIORITY &&
+      !canCreatePromise()
+    ) {
+      Alert.alert(
+        'Promise limit reached',
+        'Complete more Promises to unlock additional Promise slots.'
+      );
+      return;
+    }
+
     const merged = updatedHabit ? { ...updatedHabit, ...updates } : null;
 
     await setHabitsAndSave(
