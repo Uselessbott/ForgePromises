@@ -36,6 +36,9 @@ data class WidgetSnapshot(
     val habits: List<WidgetHabit>,
     val heatmap: List<WidgetHeatmapDay>,
     val todayTasks: List<WidgetTodayTask>,
+    val hasDailyPromise: Boolean = false,
+    val selectedPromiseName: String? = null,
+    val selectedPromiseCompleted: Boolean = false,
     val theme: String = "super_amoled",
     val accentColor: String = "orange"
 )
@@ -122,6 +125,9 @@ object WidgetSnapshotRepository {
                 habits = habits,
                 heatmap = heatmap,
                 todayTasks = todayTasks,
+                hasDailyPromise = obj.optBoolean("hasDailyPromise", false),
+                selectedPromiseName = obj.optString("selectedPromiseName", ""),
+                selectedPromiseCompleted = obj.optBoolean("selectedPromiseCompleted", false),
                 theme = theme,
                 accentColor = accentColor
             )

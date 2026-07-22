@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
@@ -11,8 +11,9 @@ import { useHabits } from '@/context/HabitsContext';
 import { HabitCard } from '@/components/HabitCard';
 import { ProgressRing } from '@/components/ProgressRing';
 import { PromiseIsland } from '@/components/PromiseIsland';
+import { DailyPromiseModal } from '@/components/DailyPromiseModal';
 import { getTodayStr, getWeekStart, MONTH_NAMES, parseDate } from '@/utils/scheduling';
-import { getDailyQuote } from '@/utils/motivations';
+import { getDailyNudge } from '@/utils/motivations';
 import { updateMonkMode } from "@/utils/monkMode";
 
 function getGreeting(name: string, remaining: number, completed: number): string {
@@ -31,7 +32,7 @@ export default function TodayScreen() {
   const {
     habits,
     settings,
-    todayTasks,
+    
     getHabitsForDate,
     getLogForHabit,
     getDailyScore,
@@ -47,9 +48,9 @@ export default function TodayScreen() {
     applyStreakFreeze,
     canUseStreakFreeze,
     updateSettings,
-    addTodayTask,
-    toggleTodayTask,
-    deleteTodayTask,
+    
+    
+    
     toggleSubtask,
     renameSubtask,
     deleteSubtask,
@@ -59,9 +60,44 @@ export default function TodayScreen() {
   const weekStart = getWeekStart(today);
   const score = getDailyScore(today);
   const todayHabits = getHabitsForDate(today);
-  const quote = useMemo(() => getDailyQuote(), [today]);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
 
-  const promiseHabits = getTodayPromiseHabits();
+  const yesterdayStr = yesterday.toISOString().slice(0,10);
+
+  const yesterdayScore = getDailyScore(yesterdayStr);
+
+  const yesterdayMissed =
+    yesterdayScore.total > 0 &&
+    yesterdayScore.completed < yesterdayScore.total;
+
+  const quote = useMemo(
+    () => getDailyNudge(score.completed, score.total, yesterdayMissed),
+    [score.completed, score.total, yesterdayMissed]
+  );
+
+  
+const promiseHabits = getTodayPromiseHabits();
+
+const [showPromiseModal, setShowPromiseModal] = useState(false);
+
+useEffect(() => {
+
+  if (hasDailyPromise()) {
+    setShowPromiseModal(false);
+    return;
+  }
+
+  if (promiseHabits.length === 1) {
+    selectDailyPromise(promiseHabits[0].id);
+    return;
+  }
+
+  if (promiseHabits.length > 1)
+    setShowPromiseModal(true);
+
+}, [today]);
+
   const currentPromise = getDailyPromise();
   const hasPromise = hasDailyPromise();
   const promiseCompleted = isDailyPromiseCompleted();
@@ -78,15 +114,6 @@ export default function TodayScreen() {
     if (habits.filter(h => !h.archived).length === 0) return 0;
     return habits.filter(h => !h.archived).reduce((max, h) => Math.max(max, getStreakData(h.id).longest), 0);
   }, [habits]);
-
-  const [newTaskTitle, setNewTaskTitle] = useState('');
-
-  function handleAddTask() {
-    if (!newTaskTitle.trim()) return;
-    addTodayTask(newTaskTitle);
-    setNewTaskTitle('');
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
 
   const greeting = getGreeting(settings.userName, remaining, score.completed);
 
@@ -197,12 +224,7 @@ export default function TodayScreen() {
             <View style={styles.scoreRow}>
               <Text style={[styles.scoreNum, { color: colors.primary }]}>{bestStreak}🔥</Text>
               <Text style={[styles.scoreDesc, { color: colors.mutedForeground }]}>streak</Text>
-            </View>
-            <View style={styles.scoreRow}>
-              <Text style={[styles.scoreNum, { color: colors.foreground }]}>{longestStreak}</Text>
-              <Text style={[styles.scoreDesc, { color: colors.mutedForeground }]}>longest</Text>
-            </View>
-          </View>
+            </View>          </View>
         </View>
 
 
@@ -238,24 +260,7 @@ export default function TodayScreen() {
               ❤️ TODAY'S PROMISE
             </Text>
 
-            {!hasPromise ? (
-              promiseHabits.map(habit => (
-                <TouchableOpacity
-                  key={habit.id}
-                  onPress={() => selectDailyPromise(habit.id)}
-                  style={{ paddingVertical: 10 }}
-                >
-                  <Text
-                    style={[
-                      styles.quoteText,
-                      { color: colors.foreground },
-                    ]}
-                  >
-                    {habit.emoji} {habit.name}
-                  </Text>
-                </TouchableOpacity>
-              ))
-            ) : (
+            {hasPromise && (
               <>
                 <Text
                   style={[
@@ -271,14 +276,14 @@ export default function TodayScreen() {
                     styles.scoreLabel,
                     {
                       color: promiseCompleted
-                        ? "#22c55e"
+                        ? '#22c55e'
                         : colors.mutedForeground,
                     },
                   ]}
                 >
                   {promiseCompleted
-                    ? "✅ Promise Kept"
-                    : "Today's chosen promise"}
+                    ? '✅ Promise Kept'
+                    : "Today's commitment"}
                 </Text>
               </>
             )}
@@ -365,61 +370,6 @@ export default function TodayScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Quick Tasks */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>
-            ⚡ QUICK TASKS
-          </Text>
-          <View style={[styles.taskInputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <TextInput
-              style={[styles.taskInput, { color: colors.foreground }]}
-              placeholder="Add a quick task..."
-              placeholderTextColor={colors.mutedForeground}
-              value={newTaskTitle}
-              onChangeText={setNewTaskTitle}
-              onSubmitEditing={handleAddTask}
-              returnKeyType="done"
-            />
-            <TouchableOpacity
-              style={[styles.taskAddBtn, { backgroundColor: colors.primary }]}
-              onPress={handleAddTask}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.taskAddBtnText}>+</Text>
-            </TouchableOpacity>
-          </View>
-
-          {todayTasks.length === 0 ? (
-            <Text style={[styles.emptyTaskText, { color: colors.mutedForeground }]}>
-              No quick tasks for today.
-            </Text>
-          ) : (
-            todayTasks.map(task => (
-              <View key={task.id} style={[styles.taskItem, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <TouchableOpacity
-                  style={styles.taskCheckbox}
-                  onPress={() => toggleTodayTask(task.id)}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.checkboxInner, task.completed ? { backgroundColor: colors.primary, borderColor: colors.primary } : { borderColor: colors.mutedForeground }]}>
-                    {task.completed && <Text style={styles.checkmark}>✓</Text>}
-                  </View>
-                </TouchableOpacity>
-                <Text style={[styles.taskTitle, task.completed ? { textDecorationLine: 'line-through', color: colors.mutedForeground } : { color: colors.foreground }]}>
-                  {task.title}
-                </Text>
-                <TouchableOpacity
-                  style={styles.taskDeleteBtn}
-                  onPress={() => deleteTodayTask(task.id)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={{ color: '#ef4444', fontSize: 18 }}>🗑️</Text>
-                </TouchableOpacity>
-              </View>
-            ))
-          )}
-        </View>
-
         {/* Completion Banner */}
         {score.total > 0 && score.percentage === 100 && (
           <View style={[styles.completionBanner, { backgroundColor: '#22c55e22', borderColor: '#22c55e44' }]}>
@@ -429,6 +379,16 @@ export default function TodayScreen() {
           </View>
         )}
       </ScrollView>
+
+      <DailyPromiseModal
+        visible={showPromiseModal}
+        promises={promiseHabits}
+        onConfirm={(id) => {
+          selectDailyPromise(id);
+          setShowPromiseModal(false);
+        }}
+      />
+
     </View>
   );
 }
@@ -448,11 +408,11 @@ const styles = StyleSheet.create({
   greeting: { fontSize: 22, fontFamily: 'Inter_700Bold', letterSpacing: -0.5, marginBottom: 12 },
   quoteCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 16 },
   quoteText: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 20, fontStyle: 'italic' },
-  scoreCard: { borderRadius: 16, borderWidth: 1, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 24, marginBottom: 24 },
+  scoreCard: { borderRadius: 16, borderWidth: 1, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 24, marginBottom: 24, minHeight: 170 },
   scoreInner: { alignItems: 'center' },
   scorePct: { fontSize: 20, fontFamily: 'Inter_700Bold', letterSpacing: -0.5 },
   scoreLabel: { fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: 1 },
-  scoreDetails: { flex: 1, gap: 8 },
+  scoreDetails: { flex: 1, gap: 10, justifyContent: 'center' },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   scoreNum: { fontSize: 18, fontFamily: 'Inter_700Bold', width: 52 },
   scoreDesc: { fontSize: 12, fontFamily: 'Inter_400Regular' },

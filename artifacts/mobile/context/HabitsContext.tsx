@@ -439,6 +439,7 @@ useEffect(() => {
         promisesTotal,
         hasDailyPromise: hasDailyPromise(),
         selectedPromiseName: getDailyPromise()?.name,
+        selectedPromiseCompleted: isDailyPromiseCompleted(),
       };
       console.log("ForgeWidget: writeSnapshot", snapshot.completed, snapshot.total, snapshot.streak);
 
