@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { router } from 'expo-router';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   Alert, Platform, TextInput,
@@ -9,6 +10,7 @@ import { useColors } from '@/hooks/useColors';
 import { useHabits } from '@/context/HabitsContext';
 import { HabitCard } from '@/components/HabitCard';
 import { ProgressRing } from '@/components/ProgressRing';
+import { PromiseIsland } from '@/components/PromiseIsland';
 import { getTodayStr, getWeekStart, MONTH_NAMES, parseDate } from '@/utils/scheduling';
 import { getDailyQuote } from '@/utils/motivations';
 import { updateMonkMode } from "@/utils/monkMode";
@@ -39,6 +41,7 @@ export default function TodayScreen() {
     getDailyPromise,
     getTodayPromiseHabits,
     isDailyPromiseCompleted,
+    getPromiseProgress,
     selectDailyPromise,
     markHabit,
     applyStreakFreeze,
@@ -62,6 +65,8 @@ export default function TodayScreen() {
   const currentPromise = getDailyPromise();
   const hasPromise = hasDailyPromise();
   const promiseCompleted = isDailyPromiseCompleted();
+
+  const promiseProgress = getPromiseProgress();
   const remaining = score.total - score.completed;
 
   const bestStreak = useMemo(() => {
@@ -199,6 +204,15 @@ export default function TodayScreen() {
             </View>
           </View>
         </View>
+
+
+        <PromiseIsland
+          kept={promiseProgress.currentKept}
+          current={promiseProgress.currentPromiseCount}
+          limit={promiseProgress.currentLimit}
+          unlimited={promiseProgress.nextUnlock === null}
+          onPress={() => router.push('/promises')}
+        />
 
         {/* Today's Promise */}
         {promiseHabits.length > 0 && (
