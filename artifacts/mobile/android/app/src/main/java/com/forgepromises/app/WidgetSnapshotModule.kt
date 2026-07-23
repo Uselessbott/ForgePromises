@@ -19,6 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 
 // Bridge module exposed to JS as NativeModules.WidgetSnapshotModule.
 // This is the ONLY place JS talks to native widget storage - it has no
@@ -31,6 +32,15 @@ class WidgetSnapshotModule(reactContext: ReactApplicationContext) :
     private val moduleScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val writeMutex = Mutex()
+    private fun logToFile(message: String) {
+        try {
+            val dir = reactApplicationContext.getExternalFilesDir(null) ?: reactApplicationContext.cacheDir
+            val file = File(dir, "widget_debug.log")
+            file.appendText("${System.currentTimeMillis()} $message
+")
+        } catch (_: Exception) {}
+    }
+
 
     // Only the most recent write should ever apply. If a newer writeSnapshot()
     // call comes in while an older one is still in flight, the older one is
@@ -49,7 +59,11 @@ class WidgetSnapshotModule(reactContext: ReactApplicationContext) :
             try {
                 writeMutex.withLock {
                     Log.d("ForgeWidget", "WRITE START")
+                    val completedMatch = Regex(""completed":(\d+)").find(snapshotJson)
+                    val comp = completedMatch?.groupValues?.get(1) ?: "?"
+                    logToFile("WRITE_START completed=$comp")
                     WidgetSnapshotRepository.write(reactApplicationContext, snapshotJson)
+                    logToFile("WRITE_DONE completed=$comp")
                     Log.d("ForgeWidget", "WRITE DONE")
 
                     Log.d("ForgeWidget", "UPDATE START")
@@ -57,6 +71,7 @@ class WidgetSnapshotModule(reactContext: ReactApplicationContext) :
                     TasksGlanceWidget().updateAll(reactApplicationContext)
                     CombinedGlanceWidget().updateAll(reactApplicationContext)
                     HeatmapGlanceWidget().updateAll(reactApplicationContext)
+                    logToFile("UPDATE_DONE completed=$comp")
                     Log.d("ForgeWidget", "UPDATE DONE")
                 }
                 promise.resolve(true)
