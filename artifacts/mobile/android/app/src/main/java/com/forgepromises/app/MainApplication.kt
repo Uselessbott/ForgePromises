@@ -2,10 +2,6 @@ package com.forgepromises.app
 
 import android.app.Application
 import android.content.res.Configuration
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import java.util.concurrent.TimeUnit
 
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
@@ -54,18 +50,6 @@ class MainApplication : Application(), ReactApplication {
     }
     loadReactNative(this)
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
-
-    val widgetRefresh =
-      PeriodicWorkRequestBuilder<WidgetRefreshWorker>(
-        15,
-        TimeUnit.MINUTES
-      ).build()
-
-    WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-      "widget_refresh",
-      ExistingPeriodicWorkPolicy.UPDATE,
-      widgetRefresh
-    )
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {
