@@ -38,6 +38,7 @@ export default function TodayScreen() {
     getDailyScore,
     getStreakData,
     getWeeklyTargetProgress,
+    dailyPromise,
     hasDailyPromise,
     getDailyPromise,
     getTodayPromiseHabits,
@@ -96,7 +97,7 @@ useEffect(() => {
   if (promiseHabits.length > 1)
     setShowPromiseModal(true);
 
-}, [today]);
+}, [dailyPromise, promiseHabits]);
 
   const currentPromise = getDailyPromise();
   const hasPromise = hasDailyPromise();

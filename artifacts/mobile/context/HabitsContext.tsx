@@ -216,6 +216,9 @@ const [h, l, s, f, tt] = await Promise.all([
 
           if (wasReset) {
             await AsyncStorage.removeItem(KEYS.TODAY_TASKS);
+
+            setDailyPromise(null);
+            await AsyncStorage.removeItem(KEYS.DAILY_PROMISE);
           }
           if (newLogs.length !== loadedLogs.length) save(KEYS.LOGS, newLogs);
           if (finalSettings !== loadedSettings) save(KEYS.SETTINGS, finalSettings);
@@ -261,6 +264,10 @@ useEffect(() => {
           setLogs(resetLogs);
           setTodayTasks([]);
           await AsyncStorage.removeItem(KEYS.TODAY_TASKS);
+
+          setDailyPromise(null);
+          await AsyncStorage.removeItem(KEYS.DAILY_PROMISE);
+
           setSettings(updatedSettings);
           await save(KEYS.LOGS, resetLogs);
           await save(KEYS.SETTINGS, updatedSettings);
