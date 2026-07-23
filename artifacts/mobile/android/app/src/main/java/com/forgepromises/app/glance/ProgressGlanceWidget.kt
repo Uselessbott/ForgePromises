@@ -41,7 +41,7 @@ class ProgressGlanceWidget : GlanceAppWidget() {
         )
         provideContent {
             GlanceTheme {
-                ProgressContent(colors = colors, 
+                ProgressContent(colors = colors,
                     completed = snapshot?.completed ?: 0,
                     total = snapshot?.total ?: 0,
                     streak = snapshot?.streak ?: 0

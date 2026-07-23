@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 data class WidgetHabit(
     val id: String,
@@ -43,36 +44,44 @@ data class WidgetSnapshot(
     val accentColor: String = "orange"
 )
 
-// Data-layer only: writes come from the React Native bridge (JS is the one
-// computing the snapshot from AsyncStorage), reads will be consumed by
-// Glance widgets starting in Phase 3. Deliberately contains zero UI/Glance
-// code - this is the boundary between "React Native writes" and "native
-// Android reads" that lets the two sides stay decoupled.
 object WidgetSnapshotRepository {
 
     private const val CURRENT_SCHEMA_VERSION = 1
 
-    // Single atomic write. DataStore's edit{} transaction serializes
-    // concurrent calls internally (via a Mutex + temp-file-then-rename on
-    // disk), so multiple rapid writes from JS cannot corrupt the store -
-    // each call either fully applies or doesn't; there's no partial state.
+    private fun logToFile(context: Context, message: String) {
+        try {
+            val dir = context.getExternalFilesDir(null) ?: context.cacheDir
+            val file = File(dir, "widget_debug.log")
+            file.appendText("${System.currentTimeMillis()} $message\n")
+        } catch (_: Exception) {}
+    }
+
     suspend fun write(context: Context, snapshotJson: String) {
         context.widgetSnapshotDataStore.edit { prefs ->
             prefs[WidgetSnapshotKeys.SNAPSHOT_JSON] = snapshotJson
         }
+        val completedMatch = Regex("\"completed\":(\\d+)").find(snapshotJson)
+        val comp = completedMatch?.groupValues?.get(1) ?: "?"
+        logToFile(context, "REPO_WRITE completed=$comp")
     }
 
-    // Returns null if no snapshot has ever been written (true first launch,
-    // before the app has opened even once) or if the stored JSON is
-    // malformed for any reason. Callers (Glance widgets, in Phase 3) must
-    // treat null as "show an empty/zero-habits state", not as an error.
     suspend fun read(context: Context): WidgetSnapshot? {
         return try {
             val json = context.widgetSnapshotDataStore.data
                 .map { it[WidgetSnapshotKeys.SNAPSHOT_JSON] }
-                .first() ?: return null
-            parse(json)
+                .first() ?: run {
+                    logToFile(context, "REPO_READ null")
+                    return null
+                }
+            val snapshot = parse(json)
+            if (snapshot != null) {
+                logToFile(context, "REPO_READ completed=${snapshot.completed} total=${snapshot.total}")
+            } else {
+                logToFile(context, "REPO_READ parse_failed")
+            }
+            snapshot
         } catch (e: Exception) {
+            logToFile(context, "REPO_READ exception=${e.message}")
             null
         }
     }
@@ -132,8 +141,6 @@ object WidgetSnapshotRepository {
                 accentColor = accentColor
             )
         } catch (e: Exception) {
-            // Malformed JSON from a corrupted write or a future/incompatible
-            // schema version - fail gracefully rather than crash the widget.
             null
         }
     }
