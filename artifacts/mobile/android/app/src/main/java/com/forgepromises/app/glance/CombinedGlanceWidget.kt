@@ -74,7 +74,7 @@ private fun CombinedContent(colors: GlanceColors, completed: Int, total: Int, st
     }
 
     val remainingHabits = habits.filter { !it.completed }
-    val visibleHabits = remainingHabits.take(4)
+    val visibleHabits = remainingHabits.take(8)
     val hiddenHabitCount = (remainingHabits.size - visibleHabits.size).coerceAtLeast(0)
 
     Column(
