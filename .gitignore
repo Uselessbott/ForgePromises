@@ -56,3 +56,5 @@ build/
 tracked-files.txt
 build-error.txt
 *.log
+# build artifacts and caches
+target/
