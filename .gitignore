@@ -47,3 +47,12 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# --- added by storage cleanup (build/IDE artifacts) ---
+.idea/
+.gradle/
+.caches/
+build/
+tracked-files.txt
+build-error.txt
+*.log
